@@ -9,7 +9,7 @@ on:
 permissions:
   contents: write
   pull-requests: write
-  actions: write # dispatch CI on the update PR
+  actions: read # find the update PR's CI run
 
 # A second run would dispatch CI on the same branch and cancel the first run's CI.
 concurrency:
@@ -86,12 +86,26 @@ jobs:
           # an IDE release moves the patch anchors (issue #145).
           nix build .#default .#google-antigravity-ide .#google-antigravity-ide-no-fhs .#google-antigravity-cli --no-link --print-build-logs
 
+      # A PR opened with GITHUB_TOKEN is authored by github-actions[bot]: its
+      # pull_request runs wait for a user's approval, and CI dispatched by hand
+      # does not count as the PR's checks. A PR opened by the updater App runs
+      # ci.yml like any other PR, so the master ruleset sees its checks.
+      - name: Get updater App token
+        id: app-token
+        if: steps.update.outputs.has_changes == 'true'
+        uses: actions/create-github-app-token@v3
+        with:
+          client-id: ${{ secrets.UPDATER_APP_CLIENT_ID }}
+          private-key: ${{ secrets.UPDATER_APP_PRIVATE_KEY }}
+          permission-contents: write
+          permission-pull-requests: write
+
       - name: Create Pull Request
         id: cpr
         if: steps.update.outputs.has_changes == 'true'
         uses: peter-evans/create-pull-request@v6
         with:
-          token: ${{ secrets.GITHUB_TOKEN }}
+          token: ${{ steps.app-token.outputs.token }}
           commit-message: "chore: update antigravity (app ${{ steps.update.outputs.app_version }}, ide ${{ steps.update.outputs.ide_version }}, cli ${{ steps.update.outputs.cli_version }})"
           title: "chore: update antigravity (app ${{ steps.update.outputs.app_version }}, ide ${{ steps.update.outputs.ide_version }}, cli ${{ steps.update.outputs.cli_version }})"
           body: |
@@ -122,13 +136,11 @@ jobs:
             automated
             antigravity-update
 
-      # Bot-opened PRs only run `pull_request` workflows after a user with write
-      # access approves them, so CI never runs on these PRs by itself. A
-      # workflow_dispatch from GITHUB_TOKEN does run, and its checks land on the
-      # PR head commit, where the master ruleset requires the Linux one. The
-      # merge happens here, not through auto-merge, because release.yml fires
-      # when this workflow completes and must find the new versions on master.
-      - name: Run CI on the PR and merge it
+      # The merge happens here, not through auto-merge, because release.yml
+      # fires when this workflow completes and must find the new versions on
+      # master. It merges with GITHUB_TOKEN so that the merge itself triggers no
+      # push workflows.
+      - name: Wait for the PR's CI and merge it
         if: steps.update.outputs.has_changes == 'true'
         timeout-minutes: 90
         env:
@@ -145,23 +157,22 @@ jobs:
             exit 1
           fi
 
-          # A reused branch can already carry a CI run for this commit, so
-          # remember those and wait for the one this dispatch creates.
-          ci_runs() {
-            gh run list --workflow ci.yml --event workflow_dispatch --branch "$BRANCH" --limit 50 \
-              --json databaseId,headSha --jq ".[] | select(.headSha == \"$HEAD_SHA\") | .databaseId"
+          # The PR's own pull_request run carries its checks. A run left on the
+          # same commit by a github-actions[bot] PR ends action_required with no
+          # jobs, so skip those.
+          pr_run() {
+            gh run list --workflow ci.yml --event pull_request --branch "$BRANCH" --limit 50 \
+              --json databaseId,headSha,conclusion \
+              --jq "[.[] | select(.headSha == \"$HEAD_SHA\" and .conclusion != \"action_required\")][0].databaseId // empty"
           }
-          BEFORE=$(ci_runs)
-          gh workflow run ci.yml --ref "$BRANCH"
-
           RUN_ID=""
           for _ in $(seq 1 30); do
-            sleep 10
-            RUN_ID=$(ci_runs | grep -vxF -e "$BEFORE" -e "" | head -n1 || true)
+            RUN_ID=$(pr_run)
             [ -n "$RUN_ID" ] && break
+            sleep 10
           done
           if [ -z "$RUN_ID" ]; then
-            echo "::error::No CI run appeared for $HEAD_SHA on $BRANCH after dispatch"
+            echo "::error::No pull_request CI run for $HEAD_SHA on $BRANCH. If it waits for approval, the PR was not opened by the updater App."
             exit 1
           fi
           echo "CI run for PR #$PR_NUMBER: $GITHUB_SERVER_URL/$GH_REPO/actions/runs/$RUN_ID"
