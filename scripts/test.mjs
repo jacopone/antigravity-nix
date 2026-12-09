@@ -5,6 +5,7 @@ import { exec } from 'child_process';
 import fs from 'fs';
 import path from 'path';
 import { fileURLToPath } from 'url';
+import { checkCliLauncher } from './check-cli-launcher.mjs';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const repoRoot = path.join(__dirname, '..');
@@ -90,6 +91,11 @@ async function main() {
     logSuccess(`CLI --version reports the packaged version (${expected ? expected.full : 'unknown'}).`);
     await runVerify(`${cliBin} changelog`);
     logSuccess('CLI `changelog` ran successfully.');
+
+    // CLI: bin/agy must hand the Nix store to agy's terminal sandbox, or every
+    // sandboxed command fails (issue #167).
+    const cliRules = checkCliLauncher(path.join(repoRoot, 'result-test-cli'));
+    logSuccess(`CLI launcher passes ${cliRules.length} read-only Nix rules to agy.`);
 
     // IDE no-FHS: the agy extension must spawn the Nix-built CLI as its backend
     // instead of downloading a generic Linux binary into ~/.gemini/bin, which
