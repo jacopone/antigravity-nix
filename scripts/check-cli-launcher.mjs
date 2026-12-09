@@ -56,8 +56,10 @@ function launch(copy, { home, args = [], env = {}, cwd, input = '' }) {
     cwd,
     input,
     encoding: 'utf8',
+    timeout: 30_000,
+    killSignal: 'SIGKILL',
   });
-  if (res.error) fail(`could not run ${copy}: ${res.error.message}`);
+  if (res.error) fail(`could not run ${copy} with HOME=${home}: ${res.error.message}`);
   if (res.status !== STUB_STATUS) {
     fail(`exit status ${res.status} with HOME=${home}, expected the binary's own status ${STUB_STATUS}: ${res.stderr}`);
   }
@@ -278,6 +280,17 @@ export function checkCliLauncher(cliOut) {
         ? null
         : `the store was written to: ${JSON.stringify(fs.readdirSync(fakeStore))}`);
 
+    // So is a named pipe, which would block a reader for ever.
+    const pipeHome = newDir('pipe');
+    const pipeFile = settingsFile(pipeHome);
+    fs.mkdirSync(path.dirname(pipeFile), { recursive: true });
+    if (spawnSync('mkfifo', [pipeFile]).status === 0) {
+      expectWarning(copy, pipeHome, 'named pipe in place of the settings file', () =>
+        fs.statSync(pipeFile).isFIFO() ? null : `${pipeFile} was replaced`);
+    } else {
+      skipped.push('named pipe in place of the settings file (no mkfifo on PATH)');
+    }
+
     // So are a file it cannot read, a file its owner made read-only and a
     // directory it cannot write to. Root can read and write all three, so
     // these cases need another user.
@@ -354,8 +367,10 @@ export function checkCliLauncher(cliOut) {
 
 // Starts the real bin/agy in a throwaway home and returns the line in which
 // agy logs the permissions it loaded. The input is an empty stream-json
-// stream: the session starts, reads no message, runs no turn and ends. agy
-// writes the line before it signs in, so this works without an account.
+// stream on a pipe: the session starts, reads no message, runs no turn and
+// ends. agy writes the line before it signs in, so this works without an
+// account. The session bus address names no socket, which keeps agy from the
+// keyring of whoever runs this: it stays signed out.
 export function checkAgyLoadsRules(cliOut) {
   const launcher = path.join(fs.realpathSync(cliOut), 'bin/agy');
   const tmp = makeTmp();
@@ -365,7 +380,7 @@ export function checkAgyLoadsRules(cliOut) {
     fs.mkdirSync(home);
     fs.mkdirSync(work);
     const res = spawnSync(launcher, ['--input-format', 'stream-json', '--output-format', 'stream-json'], {
-      env: { HOME: home, PATH: process.env.PATH, BROWSER: 'true' },
+      env: { HOME: home, PATH: process.env.PATH, BROWSER: 'true', DBUS_SESSION_BUS_ADDRESS: 'unix:path=/nonexistent' },
       cwd: work,
       input: '',
       encoding: 'utf8',

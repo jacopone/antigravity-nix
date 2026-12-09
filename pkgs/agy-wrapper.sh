@@ -33,6 +33,8 @@ add_sandbox_rules() {
   # not exist yet.
   local home=${HOME-}
   [ -n "$home" ] || return 0
+  # Without trailing slashes, so that /h and /h/ give the same rules.
+  while [ "${home%/}" != "$home" ]; do home=${home%/}; done
 
   local paths=(
     "$store"
@@ -69,6 +71,10 @@ add_sandbox_rules() {
       warn "$file is not a regular file; $failed"
       return 0
     fi
+    if [ ! -r "$target" ]; then
+      warn "cannot read $file; $failed"
+      return 0
+    fi
     input=$target
   fi
 
@@ -96,7 +102,7 @@ add_sandbox_rules() {
   # Manager links there) or one its owner made read-only.
   case $target in
     "$store"/*)
-      warn "$file is in the Nix store; $failed"
+      warn "$file links into the Nix store; $failed"
       return 0
       ;;
   esac
