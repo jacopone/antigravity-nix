@@ -5,6 +5,8 @@
   autoPatchelfHook,
   installShellFiles,
   runtimeShell,
+  coreutils,
+  jq,
 }:
 let
   pname = "google-antigravity-cli";
@@ -45,7 +47,8 @@ stdenv.mkDerivation (finalAttrs: {
   # On Linux bin/agy is a launcher (agy-wrapper.sh) around libexec/agy: agy's
   # terminal sandbox mounts FHS paths only, so without read-only rules for the
   # Nix store its helper cannot even re-execute itself (issue #167). The
-  # Darwin sandbox is a Seatbelt profile and is left alone.
+  # launcher adds those rules to the user's saved agy settings. The Darwin
+  # sandbox is a Seatbelt profile and is left alone.
   installPhase = ''
     runHook preInstall
 
@@ -56,7 +59,9 @@ stdenv.mkDerivation (finalAttrs: {
           install -Dm755 ${./agy-wrapper.sh} $out/bin/agy
           substituteInPlace $out/bin/agy \
             --replace-fail @runtimeShell@ ${runtimeShell} \
-            --replace-fail @agy@ $out/libexec/agy
+            --replace-fail @agy@ $out/libexec/agy \
+            --replace-fail @jq@ ${lib.getExe jq} \
+            --replace-fail @coreutils@ ${coreutils}
         ''
       else
         ''
@@ -68,7 +73,7 @@ stdenv.mkDerivation (finalAttrs: {
   '';
 
   # The agy binary itself, without the launcher. The IDE spawns this one as
-  # its backend and passes its own arguments.
+  # its backend.
   passthru.unwrapped = "${finalAttrs.finalPackage}/${
     if stdenv.hostPlatform.isLinux then "libexec" else "bin"
   }/agy";

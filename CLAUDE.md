@@ -156,7 +156,9 @@ The no-FHS IDE patches the minified agy extension so it spawns the Nix-built `ag
 
 ### `agy` sandboxed commands fail with "connecting to sandbox server" (`sbox: exec /proc/self/exe` in `cli.log`)
 
-agy's Linux terminal sandbox mounts the FHS system directories plus the paths in `read_file(...)` allow rules, so it cannot see `/nix/store` (issue #167). On Linux `bin/agy` is a launcher (`pkgs/agy-wrapper.sh`) that passes read-only rules for the store and the profile links with `--settings`; the binary is `libexec/agy` (`passthru.unwrapped`), which the IDE's agy extension spawns directly. `scripts/check-cli-launcher.mjs` (run by `scripts/test.mjs`) checks the rules the launcher passes and the arguments it forwards. It does not start the sandbox, which needs a signed-in agy. When sandboxed commands fail after a CLI update, read `~/.gemini/antigravity-cli/cli.log` and check that `--settings` still accepts a `permissions` object.
+agy's Linux terminal sandbox mounts the FHS system directories plus the paths in `read_file(...)` allow rules, so it cannot see `/nix/store` (issue #167). On Linux `bin/agy` is a launcher (`pkgs/agy-wrapper.sh`) that adds read-only rules for the store and the profile links to `permissions.allow` in `~/.gemini/antigravity-cli/settings.json`; the binary is `libexec/agy` (`passthru.unwrapped`), which the IDE's agy extension spawns directly. The rules are saved instead of passed with `--settings`, because a `--settings` permission list replaces the saved list of the same name and only the last `--settings` argument counts.
+
+`scripts/check-cli-launcher.mjs` (run by `scripts/test.mjs`) checks what the launcher writes and forwards. It does not start the sandbox, which needs a signed-in agy. To see the permissions agy loads without a model request, run `agy --input-format stream-json --output-format stream-json </dev/null` and read the `CLI settings initialized` line in `~/.gemini/antigravity-cli/cli.log`.
 
 ### Update run fails after opening a PR
 

@@ -191,12 +191,14 @@ This omits the `--user-data-dir` and `--profile-directory` flags, letting the br
 
 `agy` runs the agent's shell commands in a terminal sandbox, which `auto` mode turns on. On Linux the sandbox mounts the standard system directories plus the paths allowed by `read_file(...)` permission rules, and nothing else. On a Nix system that leaves out `/nix/store`, so the sandbox cannot start and every sandboxed command fails with `connecting to sandbox server: ... connection reset by peer` (`sbox: exec /proc/self/exe: no such file or directory` in `~/.gemini/antigravity-cli/cli.log`).
 
-On Linux, `bin/agy` is therefore a launcher that starts the CLI with read-only rules for these paths, when they exist:
+On Linux, `bin/agy` is therefore a launcher. Before it starts the CLI it adds read-only rules for these paths, when they exist, to `permissions.allow` in `~/.gemini/antigravity-cli/settings.json`:
 
 - `/nix/store`, `/nix/var/nix/profiles` and `/run/current-system`
 - `~/.nix-profile` and `~/.local/state/nix/profiles`
 
-The rules are passed with `--settings`: they apply to that session and are not written to `~/.gemini/antigravity-cli/settings.json`. Writes and network access stay restricted. The binary without the launcher is `google-antigravity-cli.unwrapped`.
+It prints a line on stderr when it changes the file and keeps every other setting and rule. When it cannot read or write the file it prints a warning and starts the CLI anyway. Writes and network access stay restricted in the sandbox.
+
+A `--settings` argument that carries its own `permissions.allow` replaces the saved list for that session, these rules included: add them to it. To run the CLI without the launcher, use the binary at `google-antigravity-cli.unwrapped`.
 
 ## Usage
 

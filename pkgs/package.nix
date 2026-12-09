@@ -446,8 +446,8 @@ let
     # no ELF interpreter (unless nix-ld is enabled), so the spawn fails with
     # ENOENT (issue #145). Make the extension use the Nix-built CLI instead. The
     # anchors are class members, whose names survive minification. The
-    # extension gets the binary itself, not the bin/agy launcher, which injects
-    # --settings ahead of the caller's arguments (issue #167).
+    # extension gets the binary itself, as it did before bin/agy became a
+    # launcher script that edits the CLI's saved settings (issue #167).
     + lib.optionalString isIde ''
       ext=resources/app/extensions/agy/vscode/extension.js
       agy=${google-antigravity-cli.unwrapped}
