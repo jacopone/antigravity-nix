@@ -6,7 +6,7 @@ import fs from 'fs';
 import os from 'os';
 import path from 'path';
 import { fileURLToPath } from 'url';
-import { checkCliLauncher } from './check-cli-launcher.mjs';
+import { checkAgyLoadsRules, checkCliLauncher } from './check-cli-launcher.mjs';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const repoRoot = path.join(__dirname, '..');
@@ -98,9 +98,12 @@ async function main() {
     logSuccess('CLI `changelog` ran successfully.');
 
     // CLI: bin/agy must save read-only rules for the Nix store, or agy's
-    // terminal sandbox cannot start (issue #167).
-    const cliRules = checkCliLauncher(path.join(repoRoot, 'result-test-cli'));
+    // terminal sandbox cannot start (issue #167), and agy must load them.
+    const cliOut = path.join(repoRoot, 'result-test-cli');
+    const { allow: cliRules, skipped } = checkCliLauncher(cliOut);
     logSuccess(`CLI launcher saves ${cliRules.length} read-only Nix rules and keeps the user's settings.`);
+    for (const s of skipped) logWarn(`CLI launcher: case not checked: ${s}`);
+    logSuccess(`CLI loads the saved rules: ${checkAgyLoadsRules(cliOut)}`);
 
     // IDE no-FHS: the agy extension must spawn the Nix-built CLI as its backend
     // instead of downloading a generic Linux binary into ~/.gemini/bin, which

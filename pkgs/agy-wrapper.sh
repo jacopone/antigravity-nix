@@ -2,37 +2,40 @@
 # Launcher for the Antigravity CLI on Nix systems (issue #167).
 #
 # agy runs the agent's shell commands in a terminal sandbox, which auto mode
-# turns on. The sandbox mounts the FHS system directories plus the paths named
-# by read_file(...) allow rules; everything else is invisible inside it. On a
-# Nix system the ELF interpreter of agy itself and every tool on PATH live
-# under /nix/store, so the sandbox helper fails to re-execute itself:
+# turns on. On Linux the sandbox is a mount namespace that holds the workspace,
+# the FHS system directories and the paths named by read_file(...) and
+# write_file(...) allow rules. The Nix store is none of these, and on a Nix
+# system the ELF interpreter of agy itself and every tool on PATH live there,
+# so the sandbox helper fails to re-execute itself:
 #
 #   sbox: exec /proc/self/exe: no such file or directory
 #
 # The rules have to be in the saved settings. A permission list given with
 # --settings replaces the saved list of the same name instead of adding to it,
 # and of several --settings arguments only the last one counts, so rules
-# passed that way would hide the user's own allow rules and vanish as soon as
-# the user passes --settings.
+# passed that way hide the user's own allow rules and vanish as soon as the
+# user passes --settings (observed with agy 1.5.27).
 #
-# This launcher therefore adds read-only rules for the store, and for the
-# profile links that lead into it, to permissions.allow in
+# This launcher adds read-only rules for the store, and for the profile links
+# that lead into it, to permissions.allow in
 # ~/.gemini/antigravity-cli/settings.json when they are missing, and says so
-# on stderr. It never stops agy from starting.
+# on stderr. It warns when it cannot, and starts agy in every case.
 
 agy="@agy@"
+store="@storeDir@"
 
 warn() {
   printf 'agy: %s\n' "$*" >&2
 }
 
 add_sandbox_rules() {
+  # agy refuses to start without HOME, and creates the directory when it does
+  # not exist yet.
   local home=${HOME-}
-  # Without a home directory agy has no saved settings either.
-  [ -n "$home" ] && [ -d "$home" ] || return 0
+  [ -n "$home" ] || return 0
 
   local paths=(
-    /nix/store
+    "$store"
     /nix/var/nix/profiles
     /run/current-system
     "$home/.nix-profile"
@@ -41,9 +44,13 @@ add_sandbox_rules() {
   local rules=() p
   for p in "${paths[@]}"; do
     [ -e "$p" ] || continue
-    # The read_file(...) syntax has no escape for these characters.
+    # Sandbox rules need an absolute path, and the read_file(...) syntax has
+    # no escape for parentheses or control characters.
     case $p in
-      *[\(\)]* | *[[:cntrl:]]*) continue ;;
+      [!/]* | *[\(\)]* | *[[:cntrl:]]*)
+        warn "cannot write a read_file rule for $p: the terminal sandbox will not see it"
+        continue
+        ;;
     esac
     rules+=("read_file($p)")
   done
@@ -56,17 +63,17 @@ add_sandbox_rules() {
   local target
   target=$("@coreutils@/bin/readlink" -m -- "$file") || target=$file
 
-  local saved=
-  if [ -s "$target" ]; then
-    if ! saved=$(<"$target"); then
-      warn "cannot read $file; $failed"
+  local input=/dev/null
+  if [ -e "$target" ] || [ -L "$target" ]; then
+    if [ ! -f "$target" ]; then
+      warn "$file is not a regular file; $failed"
       return 0
     fi
-    # agy accepts a UTF-8 byte order mark, jq does not.
-    saved=${saved#$'\xEF\xBB\xBF'}
+    input=$target
   fi
 
-  # Prints the updated settings, or nothing when no rule is missing.
+  # Prints the updated settings, or nothing when no rule is missing. An empty
+  # file counts as an empty object. agy reads this file as strict JSON too.
   local updated
   if ! updated=$(
     "@jq@" -n --args '
@@ -77,18 +84,32 @@ add_sandbox_rules() {
       | if ($have | type) != "array" then error("permissions.allow is not a list") else . end
       | ($ARGS.positional - $have) as $missing
       | if ($missing | length) == 0 then empty else .permissions.allow = $have + $missing end
-    ' "${rules[@]}" <<<"$saved"
+    ' "${rules[@]}" <"$input"
   ); then
-    warn "cannot parse $file; $failed"
+    warn "cannot read or parse $file; $failed"
     return 0
   fi
   [ -n "$updated" ] || return 0
 
+  # The file is replaced by a rename, which asks no permission of the file
+  # itself: never replace one in the Nix store (a settings.json that Home
+  # Manager links there) or one its owner made read-only.
+  case $target in
+    "$store"/*)
+      warn "$file is in the Nix store; $failed"
+      return 0
+      ;;
+  esac
+  if [ -e "$target" ] && [ ! -w "$target" ]; then
+    warn "$file is read-only; $failed"
+    return 0
+  fi
+
   local dir=${target%/*} tmp=
-  if "@coreutils@/bin/mkdir" -p -- "$dir" &&
+  if (umask 077 && "@coreutils@/bin/mkdir" -p -- "$dir") &&
     tmp=$("@coreutils@/bin/mktemp" -- "$dir/.settings.json.XXXXXX") &&
     printf '%s\n' "$updated" >"$tmp" &&
-    "@coreutils@/bin/mv" -f -- "$tmp" "$target"; then
+    "@coreutils@/bin/mv" -fT -- "$tmp" "$target"; then
     warn "added read-only rules for the Nix store to $file (the terminal sandbox cannot start without them)"
   else
     [ -z "$tmp" ] || "@coreutils@/bin/rm" -f -- "$tmp"
@@ -97,4 +118,6 @@ add_sandbox_rules() {
 }
 
 add_sandbox_rules
+
+# argv[0] stays the path this launcher was called by, as in nixpkgs wrappers.
 exec -a "$0" "$agy" "$@"

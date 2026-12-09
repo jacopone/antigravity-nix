@@ -47,8 +47,9 @@ stdenv.mkDerivation (finalAttrs: {
   # On Linux bin/agy is a launcher (agy-wrapper.sh) around libexec/agy: agy's
   # terminal sandbox mounts FHS paths only, so without read-only rules for the
   # Nix store its helper cannot even re-execute itself (issue #167). The
-  # launcher adds those rules to the user's saved agy settings. The Darwin
-  # sandbox is a Seatbelt profile and is left alone.
+  # launcher adds those rules to the user's saved agy settings. On Darwin
+  # agy's sandbox is a Seatbelt profile (upstream docs), not a mount
+  # namespace, and bin/agy stays the binary.
   installPhase = ''
     runHook preInstall
 
@@ -61,7 +62,8 @@ stdenv.mkDerivation (finalAttrs: {
             --replace-fail @runtimeShell@ ${runtimeShell} \
             --replace-fail @agy@ $out/libexec/agy \
             --replace-fail @jq@ ${lib.getExe jq} \
-            --replace-fail @coreutils@ ${coreutils}
+            --replace-fail @coreutils@ ${coreutils} \
+            --replace-fail @storeDir@ ${builtins.storeDir}
         ''
       else
         ''
@@ -72,8 +74,8 @@ stdenv.mkDerivation (finalAttrs: {
     runHook postInstall
   '';
 
-  # The agy binary itself, without the launcher. The IDE spawns this one as
-  # its backend.
+  # The agy binary itself, without the launcher. The agy extension of the
+  # no-FHS IDE spawns this one as its backend.
   passthru.unwrapped = "${finalAttrs.finalPackage}/${
     if stdenv.hostPlatform.isLinux then "libexec" else "bin"
   }/agy";
