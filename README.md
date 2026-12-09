@@ -187,6 +187,17 @@ google-antigravity.override { useUserProfile = false; }
 
 This omits the `--user-data-dir` and `--profile-directory` flags, letting the browser manage its own profile independently, and skips the `DevToolsActivePort` symlink. Works with both FHS and non-FHS variants.
 
+### CLI Terminal Sandbox
+
+`agy` runs the agent's shell commands in a terminal sandbox, which `auto` mode turns on. On Linux the sandbox mounts the standard system directories plus the paths allowed by `read_file(...)` permission rules, and nothing else. On a Nix system that leaves out `/nix/store`, so the sandbox cannot start and every sandboxed command fails with `connecting to sandbox server: ... connection reset by peer` (`sbox: exec /proc/self/exe: no such file or directory` in `~/.gemini/antigravity-cli/cli.log`).
+
+On Linux, `bin/agy` is therefore a launcher that starts the CLI with read-only rules for these paths, when they exist:
+
+- `/nix/store`, `/nix/var/nix/profiles` and `/run/current-system`
+- `~/.nix-profile` and `~/.local/state/nix/profiles`
+
+The rules are passed with `--settings`: they apply to that session and are not written to `~/.gemini/antigravity-cli/settings.json`. Writes and network access stay restricted. The binary without the launcher is `google-antigravity-cli.unwrapped`.
+
 ## Usage
 
 ```bash

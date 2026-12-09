@@ -154,6 +154,10 @@ The packaging sets `CHROME_BIN`/`CHROME_PATH` to `chrome-wrapper` and exposes bo
 
 The no-FHS IDE patches the minified agy extension so it spawns the Nix-built `agy` instead of downloading one into `~/.gemini/bin` (issue #145). The patch anchors on the `binaryAcquirer` and `getInstalledTargetPath()` class members. When an IDE update renames or restructures them, the build fails, and so does update.yml's "Verify packages build" step, holding back every component's update. Find the new code path (search `extension.js` for `".gemini","bin"`) and update the anchors in `pkgs/package.nix`.
 
+### `agy` sandboxed commands fail with "connecting to sandbox server" (`sbox: exec /proc/self/exe` in `cli.log`)
+
+agy's Linux terminal sandbox mounts the FHS system directories plus the paths in `read_file(...)` allow rules, so it cannot see `/nix/store` (issue #167). On Linux `bin/agy` is a launcher (`pkgs/agy-wrapper.sh`) that passes read-only rules for the store and the profile links with `--settings`; the binary is `libexec/agy` (`passthru.unwrapped`), which the IDE's agy extension spawns directly. `scripts/check-cli-launcher.mjs` (run by `scripts/test.mjs`) checks the rules the launcher passes and the arguments it forwards. It does not start the sandbox, which needs a signed-in agy. When sandboxed commands fail after a CLI update, read `~/.gemini/antigravity-cli/cli.log` and check that `--settings` still accepts a `permissions` object.
+
 ### Update run fails after opening a PR
 
 The "Wait for the PR's CI and merge it" step failed. "No pull_request CI run" means the PR's CI never started: check that the PR author is the updater App, not `github-actions[bot]`. If `macOS (aarch64)` failed, the PR is already merged: fix the darwin packaging in a new PR. Otherwise Linux CI is red on the PR, or the merge was refused, and the PR stays open. Fix the cause and re-run update.yml (`gh workflow run update.yml`): it finds the same branch and dispatches CI again.
