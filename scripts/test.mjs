@@ -99,9 +99,10 @@ async function main() {
 
     // IDE no-FHS: the agy extension must spawn the Nix-built CLI as its backend
     // instead of downloading a generic Linux binary into ~/.gemini/bin, which
-    // cannot run without nix-ld (issue #145).
+    // cannot run without nix-ld (issue #145). It gets the binary itself, not
+    // the bin/agy launcher.
     const agyExt = path.join(repoRoot, 'result-test-ide-no-fhs/lib/google-antigravity-ide/resources/app/extensions/agy/vscode/extension.js');
-    const agyStorePath = fs.realpathSync(cliBin);
+    const agyStorePath = path.join(fs.realpathSync(path.join(repoRoot, 'result-test-cli')), 'libexec/agy');
     const extSrc = fs.readFileSync(agyExt, 'utf8');
     for (const patched of [
       `this.binaryAcquirer=async()=>"${agyStorePath}";`,
