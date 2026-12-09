@@ -445,10 +445,13 @@ let
     # and spawns it as its backend. Outside the FHS environment that binary has
     # no ELF interpreter (unless nix-ld is enabled), so the spawn fails with
     # ENOENT (issue #145). Make the extension use the Nix-built CLI instead. The
-    # anchors are class members, whose names survive minification.
+    # anchors are class members, whose names survive minification. The
+    # extension gets the binary itself where the package has one apart from
+    # bin/agy (passthru.unwrapped): on Linux bin/agy is a launcher script
+    # that edits the CLI's saved settings (issue #167).
     + lib.optionalString isIde ''
       ext=resources/app/extensions/agy/vscode/extension.js
-      agy=${lib.getExe google-antigravity-cli}
+      agy=${google-antigravity-cli.unwrapped or (lib.getExe google-antigravity-cli)}
       for anchor in 'this\.binaryAcquirer=[A-Za-z0-9_$]+;' 'getInstalledTargetPath\(\)\{return [A-Za-z0-9_$]+\(\)\}'; do
         n=$(grep -oE "$anchor" "$ext" | wc -l)
         if [ "$n" -ne 1 ]; then

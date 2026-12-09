@@ -187,6 +187,19 @@ google-antigravity.override { useUserProfile = false; }
 
 This omits the `--user-data-dir` and `--profile-directory` flags, letting the browser manage its own profile independently, and skips the `DevToolsActivePort` symlink. Works with both FHS and non-FHS variants.
 
+### CLI Terminal Sandbox
+
+`agy` runs the agent's shell commands in a terminal sandbox, which `auto` mode turns on. On Linux the sandbox holds your project folders, the standard system directories and the paths allowed by `read_file(...)` and `write_file(...)` permission rules. On a Nix system `/nix/store` is none of these, so the sandbox cannot start and every sandboxed command fails with `connecting to sandbox server: ... connection reset by peer` (`sbox: exec /proc/self/exe: no such file or directory` in `~/.gemini/antigravity-cli/cli.log`).
+
+On Linux, `bin/agy` is therefore a launcher. Before it starts the CLI it adds read-only rules for these paths, when they exist, to `permissions.allow` in `~/.gemini/antigravity-cli/settings.json`:
+
+- `/nix/store`, `/nix/var/nix/profiles` and `/run/current-system`
+- `~/.nix-profile` and `$XDG_STATE_HOME/nix/profiles` (`~/.local/state/nix/profiles` by default)
+
+It prints a line on stderr when it changes the file and keeps every other setting and rule. It leaves the file alone when the file is not valid JSON, is read-only or is a link into the Nix store (a `settings.json` managed by Home Manager): it then prints a warning that lists the missing rules, for you to add there, and starts the CLI anyway. Writes and network access stay restricted in the sandbox.
+
+A `--settings` argument that carries its own `permissions.allow` replaces the saved list for that session, these rules included: add them to it. To run the CLI without the launcher, use the binary at `google-antigravity-cli.unwrapped`.
+
 ## Usage
 
 ```bash

@@ -133,7 +133,7 @@ nix flake metadata
 # 4. Check for evaluation errors
 nix flake check
 
-# 5. Test CLI
+# 5. Test CLI (on Linux bin/agy adds its sandbox rules to ~/.gemini/antigravity-cli/settings.json)
 nix run .#google-antigravity-cli -- --version
 
 # 6. Full integration test (builds all 5 packages + smoke-checks the binaries)
@@ -153,6 +153,12 @@ The packaging sets `CHROME_BIN`/`CHROME_PATH` to `chrome-wrapper` and exposes bo
 ### IDE no-FHS build fails with "expected one match of … in resources/app/extensions/agy/vscode/extension.js"
 
 The no-FHS IDE patches the minified agy extension so it spawns the Nix-built `agy` instead of downloading one into `~/.gemini/bin` (issue #145). The patch anchors on the `binaryAcquirer` and `getInstalledTargetPath()` class members. When an IDE update renames or restructures them, the build fails, and so does update.yml's "Verify packages build" step, holding back every component's update. Find the new code path (search `extension.js` for `".gemini","bin"`) and update the anchors in `pkgs/package.nix`.
+
+### `agy` sandboxed commands fail with "connecting to sandbox server" (`sbox: exec /proc/self/exe` in `cli.log`)
+
+agy's Linux terminal sandbox is a mount namespace with the workspace, the FHS system directories and the paths in `read_file(...)` and `write_file(...)` allow rules, so it cannot see `/nix/store` (issue #167). On Linux `bin/agy` is a launcher (`pkgs/agy-wrapper.sh`) that adds read-only rules for the store and the profile links to `permissions.allow` in `~/.gemini/antigravity-cli/settings.json`. The binary is `libexec/agy` (`passthru.unwrapped`); the agy extension of the no-FHS IDE spawns it directly, so the IDE's backend does not run the launcher. The rules are saved instead of passed with `--settings`, because a `--settings` permission list replaces the saved list of the same name and only the last `--settings` argument counts (agy 1.5.27).
+
+`scripts/check-cli-launcher.mjs` (run by `scripts/test.mjs`) has two parts. `checkCliLauncher` runs a copy of the launcher against a stub and checks what it writes and what it hands to the binary. `checkAgyLoadsRules` starts the real `bin/agy` on an empty stream-json input and reads the `CLI settings initialized: permissions=...` line of `cli.log`. By hand: `: | DBUS_SESSION_BUS_ADDRESS=unix:path=/nonexistent agy --input-format stream-json --output-format stream-json`. The empty pipe means no turn and no model request; with `/dev/null` or a terminal on stdin a signed-out agy starts an interactive sign-in instead. The bus address keeps agy from the keyring, so it stays signed out. Neither starts the sandbox, which needs a signed-in agy. When the second part fails after a CLI update, agy has changed where it reads its permissions or how it logs them: find out which before changing the check.
 
 ### Update run fails after opening a PR
 
