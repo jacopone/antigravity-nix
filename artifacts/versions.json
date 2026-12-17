@@ -1,20 +1,20 @@
 {
   "Antigravity 2.0": {
     "x86_64-linux": {
-      "url": "https://storage.googleapis.com/antigravity-public/antigravity-hub/2.41.1-6030960702128128/linux-x64/Antigravity.tar.gz",
-      "hash": "sha256-2bpA/8ZzPGzhnOUuPcuSw1RQWowg8dp1OLENZZHKKDk="
+      "url": "https://storage.googleapis.com/antigravity-public/antigravity-hub/2.41.2-6477684595884032/linux-x64/Antigravity.tar.gz",
+      "hash": "sha256-vJIGSXV4mq6f7TBcxGY1H8lLd6A36rjX/YfRER113Y4="
     },
     "aarch64-linux": {
-      "url": "https://storage.googleapis.com/antigravity-public/antigravity-hub/2.41.1-6030960702128128/linux-arm/Antigravity.tar.gz",
-      "hash": "sha256-/n3aXiVqsyPEtXrvwOai3kYu/zdnbV74BCKK+4KJzgM="
+      "url": "https://storage.googleapis.com/antigravity-public/antigravity-hub/2.41.2-6477684595884032/linux-arm/Antigravity.tar.gz",
+      "hash": "sha256-ZFHrtCbfwqvTxqhAwXkeivNe/zVGPJMi8s8244HqDTE="
     },
     "x86_64-darwin": {
-      "url": "https://storage.googleapis.com/antigravity-public/antigravity-hub/2.41.1-6030960702128128/darwin-x64/Antigravity.dmg",
-      "hash": "sha256-nkoskXElcgVdf+UsK9WRzF0ye5ZlbSvfEE/j68sjJrA="
+      "url": "https://storage.googleapis.com/antigravity-public/antigravity-hub/2.41.2-6477684595884032/darwin-x64/Antigravity.dmg",
+      "hash": "sha256-GMc12vIwBN5DnzToOdg76/VROaGox8q8/eObltXsAs8="
     },
     "aarch64-darwin": {
-      "url": "https://storage.googleapis.com/antigravity-public/antigravity-hub/2.41.1-6030960702128128/darwin-arm/Antigravity.dmg",
-      "hash": "sha256-JKl2TAmwU9cdnEMjlDDdEtgGRVDrlNXMKfT4ovI50+o="
+      "url": "https://storage.googleapis.com/antigravity-public/antigravity-hub/2.41.2-6477684595884032/darwin-arm/Antigravity.dmg",
+      "hash": "sha256-YDVu99qgfoJlZ+X25uJAjFGswNC9/KDnCZYJVzk4KuQ="
     }
   },
   "Antigravity IDE": {
