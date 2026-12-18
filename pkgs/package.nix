@@ -115,7 +115,7 @@ let
   # spawned detached window and returns, so `antigravity-ide <FOLDER>` gives the
   # shell back instead of blocking it (v1 behaviour; see issue #55). The base app
   # tarball ships no bin/ launcher and no cli.js, so it keeps exec'ing its binary.
-  binaryRelPath = if isIde then "bin/antigravity-ide" else "antigravity";
+  binaryRelPath = if isIde then "bin/antigravity-ide" else "antigravity-app";
   desktopIcon = if isIde then "antigravity-ide" else "antigravity";
   startupWMClass = if isIde then "Antigravity IDE" else "Antigravity";
 
