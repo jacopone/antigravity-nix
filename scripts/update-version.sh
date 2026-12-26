@@ -48,13 +48,11 @@ process_app() {
     local is_ide="$4"
     
     # Check existing version
-    local current_url=$(jq -r ".\"$name\".\"x86_64-linux\".url" "$OUTPUT_JSON" 2>/dev/null || echo "null")
-    if [[ "$current_url" != "null" ]]; then
-        local current_version=$(echo "$current_url" | grep -oP '[0-9]+\.[0-9]+\.[0-9]+-[0-9]+' || echo "unknown")
-        if [[ "$current_version" == "$version" ]]; then
-            log_info "$name is already at latest version ($version). Skipping download..."
-            return 0
-        fi
+    local current_version
+    current_version=$(jq -r --arg name "$name" '(.[$name]."x86_64-linux".url // "" | try capture("(?<v>[0-9]+\\.[0-9]+\\.[0-9]+-[0-9]+)").v catch null) // "unknown"' "$OUTPUT_JSON" 2>/dev/null || echo "unknown")
+    if [[ "$current_version" == "$version" ]]; then
+        log_info "$name is already at latest version ($version). Skipping download..."
+        return 0
     fi
     
     log_info "Updating $name to $version..."
@@ -107,18 +105,14 @@ process_app "Antigravity IDE" "$IDE_VER" "https://edgedl.me.gvt1.com/edgedl/rele
 log_info "Fetching CLI latest versions..."
 
 # Get CLI latest version to check if we can skip
-CLI_LATEST_URL=$(curl -sL "https://antigravity-cli-auto-updater-974169037036.us-central1.run.app/manifests/linux_amd64.json" | jq -r '.url' || echo "")
-CLI_LATEST_VER=$(echo "$CLI_LATEST_URL" | grep -oP 'antigravity-cli/\K[0-9.]+-[0-9]+' || echo "")
+CLI_LATEST_VER=$(curl -sL "https://antigravity-cli-auto-updater-974169037036.us-central1.run.app/manifests/linux_amd64.json" | jq -r '(.url // "" | try capture("antigravity-cli/(?<v>[0-9.]+-[0-9]+)/").v catch null) // empty' 2>/dev/null || echo "")
 
 if [[ -n "$CLI_LATEST_VER" ]]; then
-    CLI_CURRENT_URL=$(jq -r '."Antigravity CLI"."x86_64-linux".url' "$OUTPUT_JSON" 2>/dev/null || echo "null")
-    if [[ "$CLI_CURRENT_URL" != "null" ]]; then
-        CLI_CURRENT_VER=$(echo "$CLI_CURRENT_URL" | grep -oP 'antigravity-cli/\K[0-9.]+-[0-9]+' || echo "unknown")
-        if [[ "$CLI_CURRENT_VER" == "$CLI_LATEST_VER" ]]; then
-            log_info "Antigravity CLI is already at latest version ($CLI_LATEST_VER). Skipping download..."
-            log_info "Done! $OUTPUT_JSON is up to date."
-            exit 0
-        fi
+    CLI_CURRENT_VER=$(jq -r '(."Antigravity CLI"."x86_64-linux".url // "" | try capture("antigravity-cli/(?<v>[0-9.]+-[0-9]+)/").v catch null) // "unknown"' "$OUTPUT_JSON" 2>/dev/null || echo "unknown")
+    if [[ "$CLI_CURRENT_VER" == "$CLI_LATEST_VER" ]]; then
+        log_info "Antigravity CLI is already at latest version ($CLI_LATEST_VER). Skipping download..."
+        log_info "Done! $OUTPUT_JSON is up to date."
+        exit 0
     fi
 fi
 
