@@ -28,11 +28,9 @@ check_app() {
 
 	local current
 	if [[ "$name" == "Antigravity CLI" ]]; then
-		local current_url=$(jq -r ".\"$name\".\"x86_64-linux\".url" "$VERSIONS_JSON" 2>/dev/null || echo "")
-		current=$(echo "$current_url" | grep -oP 'antigravity-cli/\K[0-9.]+-[0-9]+' || echo "unknown")
+		current=$(jq -r --arg name "$name" '(.[$name]."x86_64-linux".url // "" | try capture("antigravity-cli/(?<v>[0-9.]+-[0-9]+)/").v catch null) // "unknown"' "$VERSIONS_JSON" 2>/dev/null || echo "unknown")
 	else
-		local current_url=$(jq -r ".\"$name\".\"x86_64-linux\".url" "$VERSIONS_JSON" 2>/dev/null || echo "")
-		current=$(echo "$current_url" | grep -oP '[0-9]+\.[0-9]+\.[0-9]+-[0-9]+' || echo "unknown")
+		current=$(jq -r --arg name "$name" '(.[$name]."x86_64-linux".url // "" | try capture("(?<v>[0-9]+\\.[0-9]+\\.[0-9]+-[0-9]+)").v catch null) // "unknown"' "$VERSIONS_JSON" 2>/dev/null || echo "unknown")
 	fi
 
 	echo -e "Current version: $current"
