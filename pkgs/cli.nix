@@ -3,10 +3,10 @@
   stdenv,
   fetchurl,
   autoPatchelfHook,
-  installShellFiles,
   runtimeShell,
   coreutils,
   jq,
+  srcOverride ? null,
 }:
 let
   pname = "google-antigravity-cli";
@@ -27,18 +27,18 @@ in
 stdenv.mkDerivation (finalAttrs: {
   inherit pname version;
 
-  src = fetchurl {
-    inherit (manifest) url;
-    sha512 = builtins.substring 7 128 manifest.hash; # Remove 'sha512-' prefix from our JSON
-  };
+  src =
+    if srcOverride != null then
+      srcOverride
+    else
+      fetchurl {
+        inherit (manifest) url;
+        sha512 = builtins.substring 7 128 manifest.hash; # Remove 'sha512-' prefix from our JSON
+      };
 
-  nativeBuildInputs =
-    lib.optionals stdenv.hostPlatform.isLinux [
-      autoPatchelfHook
-    ]
-    ++ [
-      installShellFiles
-    ];
+  nativeBuildInputs = lib.optionals stdenv.hostPlatform.isLinux [
+    autoPatchelfHook
+  ];
 
   sourceRoot = ".";
 
